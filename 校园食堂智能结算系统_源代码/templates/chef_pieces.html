@@ -1,0 +1,102 @@
+{% extends 'chef_base.html' %}
+{% set active_page = 'pieces' %}
+{% set page_title = '单件结算' %}
+{% set page_subtitle = '按份计价 · 点击菜品图片或名称即可加入托盘' %}
+{% set weigh_rate = weigh_rate %}
+
+{% block chef_content %}
+<section class="piece-hero">
+  <div class="piece-hero-text">
+    <span class="mode-badge blue">按份结算</span>
+    <h2>选菜更快，结算更准</h2>
+    <p>点击菜品图片或菜名即可加入托盘，支持反复点击累加份数；价格以管理员最新定价为准。</p>
+  </div>
+  <div class="piece-hero-stats">
+    <div><b id="pieceDishCount">{{ dishes|length }}</b><span>可选菜品</span></div>
+    <div><b id="itemCount">{{ cart.count }}</b><span>托盘份数</span></div>
+    <div><b id="pieceStatsTotal">¥{{ '%.2f'|format(cart.total) }}</b><span>当前合计</span></div>
+  </div>
+</section>
+
+<div class="piece-layout">
+  <section class="piece-gallery">
+    <div class="piece-toolbar">
+      <div class="piece-search-wrap">
+        <span class="piece-search-icon">⌕</span>
+        <input id="pieceSearch" class="field-input" type="search" placeholder="搜索菜名、口味或营养标签">
+      </div>
+      <div class="chip-row" id="pieceFilterRow">
+        <button type="button" class="chip active" data-filter="all">全部</button>
+        <button type="button" class="chip" data-filter="荤菜">荤菜</button>
+        <button type="button" class="chip" data-filter="素菜">素菜</button>
+        <button type="button" class="chip" data-filter="主食">主食</button>
+        <button type="button" class="chip" data-filter="汤品">汤品</button>
+        <button type="button" class="chip" data-filter="饮品">饮品</button>
+      </div>
+    </div>
+
+    <div class="dish-gallery" id="pieceDishGrid">
+      {% for d in dishes %}
+      <article class="dish-card" data-name="{{ d.name }}" data-type="{{ d.dish_type }}" data-taste="{{ d.taste }}" data-tags="{{ d.tags }}">
+        <button type="button" class="dish-image-btn" data-add="{{ d.id }}" title="点击加入托盘">
+          <img src="{{ d.image_path or '' }}" alt="{{ d.name }}">
+          <span class="dish-plus">＋ 加入</span>
+        </button>
+        <div class="dish-card-body">
+          <div class="dish-card-head">
+            <button type="button" class="dish-name-btn" data-add="{{ d.id }}" title="点击加入托盘">{{ d.name }}</button>
+            <span class="tag tag-{{ 'red' if d.dish_type=='荤菜' else 'green' if d.dish_type=='素菜' else 'gray' }}">{{ d.dish_type }}</span>
+          </div>
+          <p class="dish-desc">{{ d.taste }} · {{ d.description }}</p>
+          <div class="dish-nutri">
+            <span>🔥 {{ d.calories|int }} kcal</span>
+            <span>蛋白 {{ d.protein }}g</span>
+            <span>脂肪 {{ d.fat }}g</span>
+          </div>
+          <div class="dish-card-foot">
+            <strong class="dish-price">¥{{ '%.2f'|format(d.price) }}<small>/份</small></strong>
+            <button type="button" class="btn btn-primary btn-xs" data-add="{{ d.id }}">＋ 加一份</button>
+          </div>
+        </div>
+      </article>
+      {% else %}
+      <div class="empty">暂无按份计价的菜品</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside class="piece-tray">
+    <div class="card tray-card">
+      <div class="card-head">
+        <h3><span class="head-icon">▧</span> 结算托盘</h3>
+        <span id="trayBadge" class="tag tag-blue">0 份</span>
+      </div>
+      <div class="card-body">
+        <div id="cartItems" class="cart-items"></div>
+        <div id="cartEmpty" class="cart-empty">🛒<br>托盘还是空的<br><small>点击左侧菜品图片或名称即可添加</small></div>
+        <div id="cartNutrition" class="cart-nutrition"></div>
+        <div class="tray-total-box">
+          <div><span>本单合计</span><small>按数据库最新单价计算</small></div>
+          <strong id="cartTotal">¥{{ '%.2f'|format(cart.total) }}</strong>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="clearCartBtn">清空</button>
+          <button class="btn btn-primary" id="checkoutBtn">确认结算</button>
+        </div>
+      </div>
+    </div>
+    <div class="tray-tip">
+      <strong>💡 操作提示</strong>
+      <p>点击图片或菜名加一份；托盘内用 − ＋ 调整份数。称重菜请到左侧「整盘称重」页面结算。</p>
+      <a href="{{ url_for('chef_weight') }}">切换到整盘称重 →</a>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block chef_scripts %}
+<script>
+  window.INITIAL_CART = {{ cart|tojson }};
+  window.PIECE_DISHES = {{ dishes|tojson }};
+</script>
+{% endblock %}

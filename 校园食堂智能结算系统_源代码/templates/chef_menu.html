@@ -1,0 +1,70 @@
+{% extends 'chef_base.html' %}
+{% set active_page = 'menu' %}
+{% set page_title = '今日菜单' %}
+{% set page_subtitle = '管理员每日更新 · 5 荤 5 素 · 自动同步到结算页面' %}
+{% set weigh_rate = weigh_rate %}
+
+{% block chef_content %}
+<section class="section-block">
+  <div class="section-head">
+    <h2>{{ menu.menu_date if menu else '今日' }} 供应菜单</h2>
+    <span>{{ menu.note if menu else '尚未生成菜单' }}</span>
+  </div>
+
+  <div class="card menu-card">
+    <div class="card-head">
+      <h3><span class="head-icon">▤</span> 荤素合理搭配 · 每日更新</h3>
+      <button class="btn btn-ghost btn-sm" id="refreshCatalogBtn">↻ 刷新菜单</button>
+    </div>
+    <div class="card-body">
+      {% if menu %}
+      <div class="menu-totals">
+        <span>总热量 <b>{{ menu.totals.calories|int }}</b> kcal</span>
+        <span>蛋白质 <b>{{ menu.totals.protein }}</b> g</span>
+        <span>脂肪 <b>{{ menu.totals.fat }}</b> g</span>
+        <span>碳水 <b>{{ menu.totals.carbs }}</b> g</span>
+        <span class="tag tag-blue">{{ menu.meat_count }} 荤 · {{ menu.veg_count }} 素</span>
+      </div>
+      <div class="today-menu">
+        {% for label, dtype, dot in [('荤菜','荤菜','meat'),('素菜','素菜','veg')] %}
+        <div class="menu-col">
+          <div class="menu-col-head"><span class="dot {{ dot }}"></span>{{ label }} <small>{{ menu.meat_count if dtype=='荤菜' else menu.veg_count }} 道</small></div>
+          <div class="menu-col-list">
+            {% for item in menu['items'] if item.menu_type == dtype %}
+            <div class="menu-item">
+              <img src="{{ item.image_path or '' }}" alt="">
+              <div><strong>{{ item.name }}</strong><span>{{ item.taste }} · {{ item.calories }} kcal · 蛋白 {{ item.protein }}g</span></div>
+              <span class="menu-price">{% if item.price_mode == 'weight' %}整盘称重{% else %}¥{{ '%.2f'|format(item.price) }}/份{% endif %}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">暂无今日菜单，请在管理员端生成</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="section-block">
+  <div class="section-head"><h2>结算方式入口</h2><span>两种方式已分开，点击左侧导航切换</span></div>
+  <div class="mode-entry-grid">
+    <a class="mode-entry blue" href="{{ url_for('chef_pieces') }}">
+      <span class="mode-entry-icon">▧</span>
+      <div><strong>单件结算</strong><p>按份计价，点击菜品图片或名称即可加入托盘</p></div>
+      <span class="mode-entry-arrow">→</span>
+    </a>
+    <a class="mode-entry green" href="{{ url_for('chef_weight') }}">
+      <span class="mode-entry-icon">⚖</span>
+      <div><strong>整盘称重结算</strong><p>按整盘重量计价，当前 ¥{{ '%.2f'|format(weigh_rate) }}/g</p></div>
+      <span class="mode-entry-arrow">→</span>
+    </a>
+  </div>
+</section>
+{% endblock %}
+
+{% block chef_scripts %}
+<script>window.INITIAL_MENU = {{ menu|tojson if menu else 'null' }};</script>
+{% endblock %}

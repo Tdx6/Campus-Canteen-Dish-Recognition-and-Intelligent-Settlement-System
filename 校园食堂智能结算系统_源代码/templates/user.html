@@ -1,0 +1,182 @@
+{% extends 'base.html' %}
+{% block title %}营养推荐 · 校园食堂智能结算系统{% endblock %}
+{% block body_class %}app-page user-page{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="side-brand"><span class="brand-mark small">食</span><span>学生营养助手</span></div>
+    <div class="side-role">SMART NUTRITION</div>
+    <nav class="side-nav">
+      <a href="#userHero" class="active">✦ &nbsp;智能首页</a>
+      <a href="#userMenu">▤ &nbsp;今日菜单</a>
+      <a href="#recommend">◎ &nbsp;智能推荐</a>
+      <a href="#pair">◈ &nbsp;智能搭配</a>
+      <a href="#calculator">♡ &nbsp;营养计算</a>
+    </nav>
+    <div class="side-note">
+      <strong>当前身份：用户</strong>
+      <p>按减脂、增肌、控糖、甜口或辣口选菜。所有营养数据为估算值，仅供参考。</p>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="topbar">
+      <div><h1>今天吃点什么？</h1><p>让数据帮你选得更明白</p></div>
+      <div class="user-area">
+        <span class="sync-pill"><i></i> 菜单实时同步</span>
+        <span class="avatar avatar-purple">{{ session.display_name[0] }}</span>
+        <span class="user-name">{{ session.display_name }}</span>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('logout') }}">退出登录</a>
+      </div>
+    </header>
+
+    <main class="content">
+      <section id="userHero" class="user-hero">
+        <div class="user-hero-text">
+          <div class="hero-badge light">AI 营养助手</div>
+          <h2>吃得明白，<br>也可以吃得很聪明。</h2>
+          <p>系统根据菜品的热量、蛋白质、脂肪、碳水与口味标签，为你推荐更合适的选择，并一键生成荤素搭配。</p>
+          <button class="btn btn-white" onclick="document.getElementById('recommend').scrollIntoView({behavior:'smooth'})">开始智能选餐 →</button>
+        </div>
+        <div class="user-hero-metrics">
+          <div><b>{{ dishes|length }}</b><span>今日可选菜品</span></div>
+          <div><b>{{ goals|length }}</b><span>营养目标模式</span></div>
+          <div><b>5+5</b><span>荤素智能搭配</span></div>
+        </div>
+      </section>
+
+      <section id="userMenu" class="section-block">
+        <div class="section-head"><h2>今日食堂菜单</h2><span>{{ menu.menu_date if menu else '' }} · 管理员每日更新，实时同步</span></div>
+        <div class="card menu-card">
+          <div class="card-head">
+            <h3><span class="head-icon">▤</span> 今日供应</h3>
+            <button class="btn btn-ghost btn-sm" id="userRefreshBtn">↻ 刷新</button>
+          </div>
+          <div class="card-body">
+            <div class="menu-totals" id="userMenuTotals">
+              {% if menu %}
+              <span>总热量 <b>{{ menu.totals.calories|int }}</b> kcal</span>
+              <span>蛋白质 <b>{{ menu.totals.protein }}</b> g</span>
+              <span>脂肪 <b>{{ menu.totals.fat }}</b> g</span>
+              <span class="tag tag-blue">{{ menu.meat_count }} 荤 · {{ menu.veg_count }} 素</span>
+              {% endif %}
+            </div>
+            <div id="userMenuGrid" class="today-menu">
+              {% if menu %}
+                {% for type_label, dtype in [('推荐荤菜','荤菜'),('推荐素菜','素菜')] %}
+                <div class="menu-col">
+                  <div class="menu-col-head"><span class="dot {{ 'meat' if dtype=='荤菜' else 'veg' }}"></span>{{ type_label }}</div>
+                  <div class="menu-col-list">
+                    {% for item in menu['items'] if item.menu_type == dtype %}
+                    <div class="menu-item">
+                      <img src="{{ item.image_path or '' }}" alt="">
+                      <div><strong>{{ item.name }}</strong><span>{{ item.taste }} · {{ item.calories }} kcal · 蛋白 {{ item.protein }}g</span></div>
+                      <span class="menu-price">¥{{ '%.2f'|format(item.price) }}/{{ item.unit_label }}</span>
+                    </div>
+                    {% endfor %}
+                  </div>
+                </div>
+                {% endfor %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="recommend" class="section-block">
+        <div class="section-head"><h2>智能推荐</h2><span>告诉我你的目标，我帮你选菜</span></div>
+        <div class="card">
+          <div class="card-body">
+            <div class="filter-block">
+              <div class="filter-label">营养目标</div>
+              <div class="chip-row" id="goalChips">
+                {% for goal, desc in goals.items() %}
+                <button class="chip {{ 'active' if goal=='减脂' else '' }}" data-goal="{{ goal }}" title="{{ desc }}">{{ goal }}</button>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="filter-block">
+              <div class="filter-label">口味偏好</div>
+              <div class="chip-row" id="tasteChips">
+                {% for t in tastes %}<button class="chip {{ 'active' if t=='不限' else '' }}" data-taste="{{ t }}">{{ t }}</button>{% endfor %}
+              </div>
+            </div>
+            <div class="recommend-summary" id="recommendSummary"></div>
+            <div id="recommendGrid" class="recommend-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="pair" class="section-block">
+        <div class="section-head"><h2>智能搭配</h2><span>按目标自动生成一餐，荤素比例可调</span></div>
+        <div class="pair-grid">
+          <div class="card">
+            <div class="card-head"><h3>搭配设置</h3></div>
+            <div class="card-body">
+              <label class="field-label">本餐目标</label>
+              <select class="field-input" id="pairGoal">
+                {% for goal in goals %}<option value="{{ goal }}">{{ goal }}</option>{% endfor %}
+              </select>
+              <div class="pair-counts">
+                <div><label class="field-label">荤菜</label><input class="field-input" id="pairMeat" type="number" min="0" max="6" value="2"></div>
+                <div><label class="field-label">素菜</label><input class="field-input" id="pairVeg" type="number" min="0" max="6" value="2"></div>
+                <div><label class="field-label">主食</label><input class="field-input" id="pairStaple" type="number" min="0" max="3" value="1"></div>
+              </div>
+              <button class="btn btn-primary btn-block mt" id="pairBtn">✦ 生成智能搭配</button>
+              <div class="pair-presets">
+                <button class="btn btn-ghost btn-sm preset-btn" data-meat="2" data-veg="2" data-staple="1" data-goal="减脂">减脂餐</button>
+                <button class="btn btn-ghost btn-sm preset-btn" data-meat="3" data-veg="1" data-staple="1" data-goal="增肌">增肌餐</button>
+                <button class="btn btn-ghost btn-sm preset-btn" data-meat="0" data-veg="3" data-staple="0" data-goal="控糖">轻食餐</button>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>搭配结果</h3><span id="pairGoalLabel" class="muted">尚未生成</span></div>
+            <div class="card-body">
+              <div id="pairAnalysis" class="pair-analysis muted">选择目标后点击「生成智能搭配」。</div>
+              <div id="pairTotals" class="nutrition-totals"></div>
+              <div id="pairItems" class="pair-items"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="calculator" class="section-block">
+        <div class="section-head"><h2>我的营养计算器</h2><span>按实际份数 / 克数计算总营养</span></div>
+        <div class="calc-grid">
+          <div class="card">
+            <div class="card-head"><h3>添加菜品</h3></div>
+            <div class="card-body">
+              <label class="field-label">选择菜品</label>
+              <select class="field-input" id="calcDish">
+                {% for d in dishes %}<option value="{{ d.id }}">{{ d.name }}（¥{{ '%.2f'|format(d.price) }}/{{ d.unit_label }}）</option>{% endfor %}
+              </select>
+              <label class="field-label">数量（<span id="calcUnit">份</span>）</label>
+              <input class="field-input" id="calcQty" type="number" min="0.1" step="1" value="1">
+              <button class="btn btn-primary btn-block mt" id="calcAddBtn">＋ 加入我的餐盘</button>
+              <div id="calcInfo" class="hint mt"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>我的餐盘</h3><button class="btn btn-ghost btn-xs" id="calcClearBtn">清空</button></div>
+            <div class="card-body">
+              <div id="plateItems" class="plate-items"><div class="empty">还没有添加菜品</div></div>
+              <div id="plateTotals" class="nutrition-totals"></div>
+              <div id="platePrice" class="plate-price">预估金额 ¥0.00</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.DISHES = {{ dishes|tojson }};
+  window.MENU = {{ menu|tojson if menu else 'null' }};
+</script>
+<script src="{{ url_for('static', filename='js/user.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends 'chef_base.html' %}
+{% set active_page = 'weight' %}
+{% set page_title = '整盘称重结算' %}
+{% set page_subtitle = '整盘一次称重 · 统一克单价 · 自动分摊营养与库存' %}
+{% set weigh_rate = weigh_rate %}
+
+{% block chef_content %}
+<section class="weigh-hero">
+  <div class="weigh-hero-main">
+    <span class="mode-badge green">整盘称重</span>
+    <h2>称整盘，不称单道菜</h2>
+    <p>把菜品放入托盘作为配比，称出整盘总重量后按统一克单价计价。营养与库存按配比自动分摊。</p>
+    <div class="weigh-rate-line">当前克单价 <b id="weighRate">¥{{ '%.2f'|format(weigh_rate) }}/g</b><span>由管理员设置</span><button type="button" class="btn btn-ghost btn-xs" id="weighRefreshBtn">↻ 同步最新设置</button></div>
+  </div>
+  <div class="weigh-hero-formula">
+    <span>结算公式</span>
+    <strong>整盘重量 × ¥{{ '%.2f'|format(weigh_rate) }}/g</strong>
+    <small>例如 500g × ¥{{ '%.2f'|format(weigh_rate) }} = ¥{{ '%.2f'|format(weigh_rate * 500) }}</small>
+  </div>
+</section>
+
+<div class="weigh-layout">
+  <section class="weigh-left">
+    <div class="card scale-card">
+      <div class="card-head"><h3><span class="head-icon green-icon">⚖</span> 电子秤读数</h3><span class="muted">请输入整盘整体重量</span></div>
+      <div class="card-body">
+        <div class="scale-display">
+          <input id="weighInput" type="number" min="1" max="100000" step="1" value="{{ cart.total_g or '' }}" placeholder="0">
+          <span>g</span>
+        </div>
+        <div class="weight-presets" id="weighPresets">
+          <button type="button" class="chip" data-weight="100">100g</button>
+          <button type="button" class="chip" data-weight="200">200g</button>
+          <button type="button" class="chip" data-weight="350">350g</button>
+          <button type="button" class="chip" data-weight="500">500g</button>
+          <button type="button" class="chip" data-weight="1000">1000g</button>
+        </div>
+        <div class="scale-result">
+          <span>应收金额</span>
+          <strong id="weighTotal">¥{{ '%.2f'|format(cart.total) }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <div class="card-head"><h3><span class="head-icon green-icon">▧</span> 选择参与称重的菜品</h3><span class="muted">点击图片或名称加入配比</span></div>
+      <div class="card-body">
+        <div class="weigh-dish-grid" id="weighDishGrid">
+          {% for d in dishes %}
+          <button type="button" class="weigh-dish" data-add="{{ d.id }}" title="加入配比">
+            <img src="{{ d.image_path or '' }}" alt="{{ d.name }}">
+            <span><strong>{{ d.name }}</strong><small>{{ d.dish_type }} · {{ d.taste }} · {{ d.calories|int }} kcal</small></span>
+            <b>＋</b>
+          </button>
+          {% else %}
+          <div class="empty">暂无称重菜品，请在管理员端添加</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="weigh-right">
+    <div class="card tray-card">
+      <div class="card-head"><h3><span class="head-icon green-icon">▤</span> 本盘配比</h3><span id="weighCount" class="tag tag-green">{{ cart.total_g }} g</span></div>
+      <div class="card-body">
+        <div id="weighCartItems" class="cart-items"></div>
+        <div id="weighCartEmpty" class="cart-empty">⚖<br>还没有选择菜品<br><small>先从左侧加入几种菜品作为配比</small></div>
+        <div class="weigh-composition" id="weighComposition"></div>
+        <div id="weighNutrition" class="cart-nutrition"></div>
+        <div class="tray-total-box green">
+          <div><span>整盘应收</span><small id="weighFormula">按整盘重量计算</small></div>
+          <strong id="weighTotalSide">¥{{ '%.2f'|format(cart.total) }}</strong>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="weighClearBtn">清空</button>
+          <button class="btn btn-success" id="weighCheckoutBtn">确认称重结算</button>
+        </div>
+      </div>
+    </div>
+    <div class="tray-tip green-tip">
+      <strong>⚖ 与按份结算的区别</strong>
+      <p>按份结算按每道菜单价累加；整盘称重只称一次整盘重量，统一按克单价计算，与每道菜单价无关。</p>
+      <a href="{{ url_for('chef_pieces') }}">切换到单件结算 →</a>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block chef_scripts %}
+<script>
+  window.INITIAL_WEIGH_CART = {{ cart|tojson }};
+  window.WEIGH_DISHES = {{ dishes|tojson }};
+</script>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends 'chef_base.html' %}
+{% set active_page = 'orders' %}
+{% set page_title = '结算记录' %}
+{% set page_subtitle = '本人最近 12 笔订单 · 每次结算均可追溯' %}
+{% set weigh_rate = weigh_rate %}
+
+{% block chef_content %}
+<section class="section-block">
+  <div class="section-head"><h2>我的结算记录</h2><span>包含按份结算与整盘称重两种方式的订单</span></div>
+  <div class="card">
+    <div class="card-head"><h3><span class="head-icon">◷</span> 最近订单</h3><span class="muted">共 {{ orders|length }} 笔</span></div>
+    <div class="card-body no-pad">
+      <div class="table-scroll">
+        <table class="table">
+          <thead><tr><th>订单号</th><th>结算数量 / 重量</th><th>金额</th><th>结算时间</th><th>状态</th></tr></thead>
+          <tbody>
+            {% for o in orders %}
+            <tr>
+              <td><code>{{ o.order_no }}</code></td>
+              <td>{{ o.item_count }} {% if o.item_count > 50 %}g（整盘称重）{% else %}份 / g{% endif %}</td>
+              <td class="price">¥{{ '%.2f'|format(o.total) }}</td>
+              <td class="muted">{{ o.created_at }}</td>
+              <td><span class="tag tag-green">已完成</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">暂无结算记录，去结算页面完成第一笔吧</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="mode-entry-grid mt">
+  <a class="mode-entry blue" href="{{ url_for('chef_pieces') }}"><span class="mode-entry-icon">▧</span><div><strong>去按份结算</strong><p>点击菜品图片或名称加菜</p></div><span class="mode-entry-arrow">→</span></a>
+  <a class="mode-entry green" href="{{ url_for('chef_weight') }}"><span class="mode-entry-icon">⚖</span><div><strong>去整盘称重</strong><p>按整盘重量 × ¥{{ '%.2f'|format(weigh_rate) }}/g</p></div><span class="mode-entry-arrow">→</span></a>
+</div>
+{% endblock %}

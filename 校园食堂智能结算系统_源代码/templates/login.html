@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}登录 · 校园食堂智能结算系统{% endblock %}
+{% block body_class %}login-page{% endblock %}
+
+{% block body %}
+<div class="login-wrap">
+  <div class="login-hero">
+    <div class="hero-brand">
+      <span class="brand-mark">食</span>
+      <span>校园食堂 · 智慧餐厅</span>
+    </div>
+    <div class="hero-badge">AI NUTRITION · SMART CANTEEN</div>
+    <h1>营养可见<br>智能推荐<br>双模式结算</h1>
+    <p class="hero-sub">按份结算与整盘称重各成页面，自动计算热量与营养，按目标智能搭配。<br>管理员维护每日菜单与克单价，厨师快速结算，学生轻松吃得更明白。</p>
+    <div class="hero-points">
+      <div><span>01</span> 按份结算 + 整盘称重</div>
+      <div><span>02</span> 热量 / 蛋白质 / 脂肪 / 营养价值</div>
+      <div><span>03</span> 减脂、甜口、辣口智能推荐</div>
+      <div><span>04</span> 每日 5 荤 5 素自动搭配</div>
+    </div>
+    <div class="hero-footer">CAMPUS CANTEEN · 2026</div>
+  </div>
+
+  <div class="login-card">
+    <div class="login-card-head">
+      <h2>欢迎登录</h2>
+      <p>请选择身份，输入账号和密码</p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" autocomplete="off">
+      <label class="field-label" for="username">账号</label>
+      <input class="field-input" id="username" name="username" placeholder="请输入用户名" required autofocus>
+
+      <label class="field-label" for="password">密码</label>
+      <input class="field-input" id="password" name="password" type="password" placeholder="请输入密码" required>
+
+      <button class="btn btn-primary btn-block login-btn" type="submit">登 录</button>
+    </form>
+
+    <div class="demo-box">
+      <div class="demo-title">演示账号（三种角色）</div>
+      <div class="demo-row"><span class="tag tag-blue">管理员</span><code>admin / admin123</code><span class="demo-note">智能建菜 · 营养 · 菜单</span></div>
+      <div class="demo-row"><span class="tag tag-green">厨师</span><code>chef / chef123</code><span class="demo-note">识别 · 结算</span></div>
+      <div class="demo-row"><span class="tag tag-purple">用户</span><code>user / user123</code><span class="demo-note">营养 · 推荐 · 搭配</span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

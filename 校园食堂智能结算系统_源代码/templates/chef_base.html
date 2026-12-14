@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} · 厨师结算台 · 校园食堂智能结算系统{% endblock %}
+{% block body_class %}app-page{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="side-brand"><span class="brand-mark small">食</span><span>厨师结算台</span></div>
+    <div class="side-role">CHEF STATION</div>
+    <nav class="side-nav" id="chefSideNav">
+      <a href="{{ url_for('chef_menu') }}" class="{{ 'active' if active_page == 'menu' else '' }}"><span class="nav-icon">▤</span> 今日菜单</a>
+      <a href="{{ url_for('chef_pieces') }}" class="{{ 'active' if active_page == 'pieces' else '' }}"><span class="nav-icon">▧</span> 单件结算</a>
+      <a href="{{ url_for('chef_weight') }}" class="{{ 'active' if active_page == 'weight' else '' }}"><span class="nav-icon">⚖</span> 整盘称重</a>
+      <a href="{{ url_for('chef_orders') }}" class="{{ 'active' if active_page == 'orders' else '' }}"><span class="nav-icon">◷</span> 结算记录</a>
+    </nav>
+    <div class="side-note">
+      <strong>当前身份：厨师</strong>
+      <p>按份结算与整盘称重是两个独立页面。菜品、营养、克单价与每日菜单由管理员统一维护，本页实时同步。</p>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="topbar">
+      <div>
+        <h1>{{ page_title }}</h1>
+        <p>{{ page_subtitle }}</p>
+      </div>
+      <div class="user-area">
+        <span class="sync-pill"><i></i> 菜单实时同步</span>
+        <span class="avatar">{{ session.display_name[0] }}</span>
+        <span class="user-name">{{ session.display_name }}</span>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('logout') }}">退出登录</a>
+      </div>
+    </header>
+
+    <main class="content">
+      {% block chef_content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CHEF_PAGE = '{{ active_page }}';
+  window.WEIGH_RATE = {{ weigh_rate|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/chef.js') }}"></script>
+{% block chef_scripts %}{% endblock %}
+{% endblock %}

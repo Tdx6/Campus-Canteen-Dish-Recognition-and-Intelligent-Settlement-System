@@ -1,0 +1,335 @@
+{% extends 'base.html' %}
+{% block title %}管理后台 · 校园食堂智能结算系统{% endblock %}
+{% block body_class %}app-page{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="side-brand"><span class="brand-mark small">食</span><span>食堂管理中心</span></div>
+    <div class="side-role">ADMIN CONSOLE</div>
+    <nav class="side-nav">
+      <a href="#overview" class="active">▦ &nbsp;数据概览</a>
+      <a href="#weighSetting">⚖ &nbsp;称重定价</a>
+      <a href="#smart">✦ &nbsp;智能建菜</a>
+      <a href="#nutrition">♡ &nbsp;营养中心</a>
+      <a href="#menu">▤ &nbsp;今日菜单</a>
+      <a href="#dishes">◈ &nbsp;菜品管理</a>
+      <a href="#categories">▧ &nbsp;菜品分类</a>
+    </nav>
+    <div class="side-note">
+      <strong>当前身份：管理员</strong>
+      <p>智能建菜会自动分类、估算营养并生成样品图。菜单更新后厨师端与用户端实时同步。</p>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="topbar">
+      <div>
+        <h1>管理后台</h1>
+        <p>菜品 · 营养 · 每日菜单 · 定价与库存</p>
+      </div>
+      <div class="user-area">
+        <span class="sync-pill"><i></i> 已连接实时菜单</span>
+        <span class="avatar">{{ session.display_name[0] }}</span>
+        <span class="user-name">{{ session.display_name }}</span>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('logout') }}">退出登录</a>
+      </div>
+    </header>
+
+    <main class="content">
+      <section id="overview" class="section-block">
+        <div class="section-head"><h2>数据概览</h2><span>全站实时统计</span></div>
+        <div class="stat-grid stat-grid-five">
+          <div class="stat-card"><div class="stat-label">菜品总数</div><div class="stat-value">{{ stats.dish_count }}</div><div class="stat-foot">道菜品在菜单中</div></div>
+          <div class="stat-card"><div class="stat-label">菜品分类</div><div class="stat-value">{{ stats.category_count }}</div><div class="stat-foot">个分类</div></div>
+          <div class="stat-card warn"><div class="stat-label">库存预警</div><div class="stat-value">{{ stats.low_stock }}</div><div class="stat-foot">库存低于 10 份</div></div>
+          <div class="stat-card green"><div class="stat-label">今日结算额</div><div class="stat-value">¥{{ '%.2f'|format(stats.today_total) }}</div><div class="stat-foot">今日累计</div></div>
+          <div class="stat-card purple"><div class="stat-label">平均营养分</div><div class="stat-value">{{ stats.avg_health }}</div><div class="stat-foot">满分 100</div></div>
+        </div>
+      </section>
+
+      <section id="weighSetting" class="section-block">
+        <div class="section-head"><h2>整盘称重定价</h2><span>厨师端「整盘称重」页面直接使用该克单价</span></div>
+        <div class="card setting-card">
+          <div class="card-head"><h3><span class="head-icon green-icon">⚖</span> 统一克单价</h3><span class="tag tag-green">实时同步厨师端</span></div>
+          <div class="card-body">
+            <div class="setting-row">
+              <div class="setting-copy">
+                <strong>按整盘重量计价</strong>
+                <p>不再按单道菜的克价累加。厨师称出整盘总重量后，系统按这里的单价计算：整盘重量 × 克单价。菜品只作为配比与营养来源。</p>
+              </div>
+              <div class="setting-control">
+                <label class="field-label" for="weighRateInput">元 / 克</label>
+                <div class="setting-input-row">
+                  <input class="field-input" id="weighRateInput" type="number" min="0.01" max="1000" step="0.01" value="{{ '%.2f'|format(weigh_rate) }}">
+                  <button class="btn btn-primary" type="button" id="saveWeighRateBtn">保存并同步</button>
+                </div>
+                <div class="hint mt">示例：设为 1.88 元/克，整盘 500g 应收 ¥{{ '%.2f'|format(weigh_rate * 500) }}。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="smart" class="section-block">
+        <div class="section-head"><h2>智能建菜</h2><span>输入菜名，自动分类 / 估算营养 / 生成样品图</span></div>
+        <div class="smart-grid">
+          <div class="card">
+            <div class="card-head"><h3><span class="head-icon">✦</span> 添加新菜品</h3><span class="muted">带 * 为系统可自动填充项</span></div>
+            <div class="card-body">
+              <form id="dishForm" class="form-grid" enctype="multipart/form-data">
+                <div class="form-item full smart-name-row">
+                  <div class="smart-input-wrap">
+                    <label class="field-label" for="dishName">菜品名称 *</label>
+                    <input class="field-input input-lg" id="dishName" name="name" placeholder="例如：香辣鸡腿饭 / 称重·麻辣牛肉" required>
+                  </div>
+                  <button class="btn btn-ai" type="button" id="suggestBtn">✦ 智能填充</button>
+                </div>
+                <div class="form-item"><label class="field-label" for="dishCat">所属分类 *</label>
+                  <select class="field-input" id="dishCat" name="category_id">
+                    {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                  </select>
+                </div>
+                <div class="form-item"><label class="field-label" for="dishType">荤素类型 *</label>
+                  <select class="field-input" id="dishType" name="dish_type">
+                    {% for t in ['荤菜','素菜','主食','汤品','饮品','小菜','其他'] %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+                  </select>
+                </div>
+                <div class="form-item"><label class="field-label" for="dishPrice">单价（元）*</label><input class="field-input" id="dishPrice" name="price" type="number" step="0.01" min="0" value="12" required></div>
+                <div class="form-item"><label class="field-label" for="dishStock">库存数量 *</label><input class="field-input" id="dishStock" name="stock" type="number" step="0.1" min="0" value="30" required></div>
+                <div class="form-item"><label class="field-label" for="priceMode">计价方式</label>
+                  <select class="field-input" id="priceMode" name="price_mode">
+                    <option value="piece">按份计价（一份多少钱）</option>
+                    <option value="weight">参与整盘称重（价格由统一克单价决定）</option>
+                  </select>
+                </div>
+                <div class="form-item"><label class="field-label" for="unitLabel">计价单位</label><input class="field-input" id="unitLabel" name="unit_label" value="份"></div>
+                <div class="form-item"><label class="field-label" for="defaultQty">默认数量</label><input class="field-input" id="defaultQty" name="default_qty" type="number" step="0.1" min="0.1" value="1"></div>
+                <div class="form-item"><label class="field-label" for="dishTaste">口味标签</label><input class="field-input" id="dishTaste" name="taste" placeholder="甜 / 辣 / 清淡 / 酸甜 / 咸鲜"></div>
+                <div class="form-item full"><label class="field-label" for="dishTags">营养标签</label><input class="field-input" id="dishTags" name="tags" placeholder="系统自动生成，可手动修改"></div>
+                <div class="form-item full">
+                  <details class="nutrition-details">
+                    <summary>营养数据（每份 / 每 100g）<span class="muted">点击展开，留空则使用智能估算</span></summary>
+                    <div class="nutrition-grid">
+                      <div><label class="field-label">热量 kcal</label><input class="field-input" id="nutCalories" name="calories" type="number" step="0.1" min="0"></div>
+                      <div><label class="field-label">蛋白质 g</label><input class="field-input" id="nutProtein" name="protein" type="number" step="0.1" min="0"></div>
+                      <div><label class="field-label">脂肪 g</label><input class="field-input" id="nutFat" name="fat" type="number" step="0.1" min="0"></div>
+                      <div><label class="field-label">碳水 g</label><input class="field-input" id="nutCarbs" name="carbs" type="number" step="0.1" min="0"></div>
+                      <div><label class="field-label">纤维 g</label><input class="field-input" id="nutFiber" name="fiber" type="number" step="0.1" min="0"></div>
+                      <div><label class="field-label">钠 mg</label><input class="field-input" id="nutSodium" name="sodium" type="number" step="0.1" min="0"></div>
+                      <div><label class="field-label">维生素</label><input class="field-input" id="nutVitamin" name="vitamin" type="number" step="0.1" min="0"></div>
+                      <div><label class="field-label">矿物质</label><input class="field-input" id="nutMineral" name="mineral" type="number" step="0.1" min="0"></div>
+                    </div>
+                  </details>
+                </div>
+                <div class="form-item full"><label class="field-label" for="dishDesc">菜品简介</label><input class="field-input" id="dishDesc" name="description" placeholder="留空则自动生成"></div>
+                <div class="form-item full"><label class="field-label" for="dishImage">参考图片（可选）</label><input class="field-input" id="dishImage" name="image" type="file" accept="image/*"><span class="muted">不上传时，系统自动生成清爽样品图用于展示</span></div>
+                <div class="form-item full"><button class="btn btn-primary btn-block" type="submit">✦ 添加菜品并同步菜单</button></div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card smart-preview-card">
+            <div class="card-head"><h3><span class="head-icon">◉</span> 智能识别预览</h3><span id="smartConfidence" class="tag tag-blue">等待输入</span></div>
+            <div class="card-body">
+              <div class="smart-preview" id="smartPreview">
+                <img id="smartImg" src="/static/samples/dish_1.png" alt="样品图预览">
+                <div class="smart-preview-info">
+                  <h4 id="smartName">输入菜名后点击「智能填充」</h4>
+                  <p id="smartDesc">系统会根据菜名推断分类、荤素类型、口味与营养值，并生成一张清爽的样品图。</p>
+                  <div id="smartChips" class="chip-row"></div>
+                  <div id="smartNutrition" class="mini-nutrition muted">营养数据将在这里展示</div>
+                </div>
+              </div>
+              <div class="ai-tips">
+                <div class="ai-tip"><b>关键词示例</b><span>「鸡胸 / 清蒸 / 红烧 / 糖醋 / 称重」都会影响推断结果</span></div>
+                <div class="ai-tip"><b>营养口径</b><span>单件菜按 1 份计；称重菜按 100g 计，结算时自动换算</span></div>
+                <div class="ai-tip"><b>人工确认</b><span>所有推断值都可手动修改，修改后营养分自动重算</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="nutrition" class="section-block">
+        <div class="section-head"><h2>营养数据中心</h2><span>热量 / 蛋白质 / 脂肪 / 碳水 / 纤维</span></div>
+        <div class="card">
+          <div class="card-head"><h3>菜品营养表</h3><span class="muted">点击「编辑营养」可修正系统估算值</span></div>
+          <div class="card-body no-pad">
+            <table class="table nutrition-table">
+              <thead><tr><th>菜品</th><th>类型</th><th>热量</th><th>蛋白质</th><th>脂肪</th><th>碳水</th><th>纤维</th><th>营养分</th><th>操作</th></tr></thead>
+              <tbody>
+                {% for d in dishes %}
+                <tr>
+                  <td><div class="dish-name-cell"><img class="thumb" src="{{ d.image_path or '' }}" alt=""><div><strong>{{ d.name }}</strong><div class="muted">{{ d.taste }} · {{ d.tags }}</div></div></div></td>
+                  <td><span class="tag tag-{{ 'red' if d.dish_type=='荤菜' else 'green' if d.dish_type=='素菜' else 'gray' }}">{{ d.dish_type }}</span></td>
+                  <td>{{ d.calories }} kcal</td><td>{{ d.protein }} g</td><td>{{ d.fat }} g</td><td>{{ d.carbs }} g</td><td>{{ d.fiber }} g</td>
+                  <td><span class="score-pill">{{ d.health_score }}</span></td>
+                  <td><button class="btn btn-ghost btn-xs edit-nutrition" data-dish="{{ d|tojson|forceescape }}">编辑营养</button></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="menu" class="section-block">
+        <div class="section-head"><h2>今日智能菜单</h2><span>{{ menu.menu_date if menu else '未生成' }} · 5 荤 5 素 · 自动同步</span></div>
+        <div class="card menu-card">
+          <div class="card-head">
+            <h3><span class="head-icon">▤</span> {{ menu.menu_date if menu else '今日' }} 菜单</h3>
+            <button class="btn btn-ai btn-sm" id="generateMenuBtn">✦ 一键智能生成</button>
+          </div>
+          <div class="card-body">
+            <div class="menu-note" id="menuNote">{{ menu.note if menu else '' }}</div>
+            <div class="menu-totals" id="menuTotals">
+              {% if menu %}
+              <span>总热量 <b>{{ menu.totals.calories|int }}</b> kcal</span>
+              <span>蛋白质 <b>{{ menu.totals.protein }}</b> g</span>
+              <span>脂肪 <b>{{ menu.totals.fat }}</b> g</span>
+              <span>碳水 <b>{{ menu.totals.carbs }}</b> g</span>
+              <span class="tag tag-blue">{{ menu.meat_count }} 荤 · {{ menu.veg_count }} 素</span>
+              {% endif %}
+            </div>
+            <div id="todayMenu" class="today-menu">
+              {% if menu %}
+                {% for type_label, dtype in [('荤菜','荤菜'),('素菜','素菜')] %}
+                <div class="menu-col">
+                  <div class="menu-col-head"><span class="dot {{ 'meat' if dtype=='荤菜' else 'veg' }}"></span>{{ type_label }} <small>{{ 5 if dtype=='荤菜' else menu.veg_count }}</small></div>
+                  <div class="menu-col-list">
+                    {% for item in menu['items'] if item.menu_type == dtype %}
+                    <div class="menu-item">
+                      <img src="{{ item.image_path or '' }}" alt="">
+                      <div><strong>{{ item.name }}</strong><span>{{ item.taste }} · {{ item.calories }} kcal</span></div>
+                      <span class="menu-price">¥{{ '%.2f'|format(item.price) }}/{{ item.unit_label }}</span>
+                    </div>
+                    {% endfor %}
+                  </div>
+                </div>
+                {% endfor %}
+              {% else %}
+              <div class="empty">点击右上角按钮生成今日菜单</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="dishes" class="section-block">
+        <div class="section-head"><h2>菜品管理</h2><span>定价、库存、计价方式与增删</span></div>
+        <div class="card">
+          <div class="card-head"><h3>全部菜品</h3><span class="muted">{{ dishes|length }} 道</span></div>
+          <div class="card-body no-pad">
+            <div class="table-scroll">
+              <table class="table">
+                <thead><tr><th>图片</th><th>菜品名称</th><th>类型</th><th>分类</th><th>价格</th><th>库存</th><th>营养分</th><th>操作</th></tr></thead>
+                <tbody>
+                  {% for d in dishes %}
+                  <tr>
+                    <td><img class="thumb" src="{{ d.image_path or '' }}" alt=""></td>
+                    <td><strong>{{ d.name }}</strong><div class="muted small">{{ d.taste }} · {{ d.description }}</div></td>
+                    <td><span class="tag tag-{{ 'red' if d.dish_type=='荤菜' else 'green' if d.dish_type=='素菜' else 'gray' }}">{{ d.dish_type }}</span></td>
+                    <td><span class="tag tag-gray">{{ d.category_name }}</span></td>
+                    <td class="price">¥{{ '%.2f'|format(d.price) }}<span class="muted small">/{{ d.unit_label }}</span></td>
+                    <td>{% if d.stock < 10 %}<span class="stock-low">{{ d.stock }}</span>{% else %}{{ d.stock }}{% endif %}</td>
+                    <td><span class="score-pill">{{ d.health_score }}</span></td>
+                    <td class="actions">
+                      <button class="btn btn-ghost btn-xs edit-dish" data-dish="{{ d|tojson|forceescape }}">编辑</button>
+                      <button class="btn btn-danger btn-xs delete-dish" data-id="{{ d.id }}" data-name="{{ d.name }}">删除</button>
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="8" class="empty">暂无菜品，请先在上方添加</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="categories" class="section-block">
+        <div class="section-head"><h2>菜品分类</h2><span>添加或删除分类</span></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head"><h3>添加分类</h3></div>
+            <div class="card-body">
+              <form id="categoryForm">
+                <label class="field-label" for="catName">分类名称</label>
+                <input class="field-input" id="catName" placeholder="例如：营养套餐" required>
+                <button class="btn btn-primary btn-block mt" type="submit">添加分类</button>
+              </form>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>分类列表</h3><span class="muted">{{ categories|length }} 个分类</span></div>
+            <div class="card-body no-pad">
+              <table class="table">
+                <thead><tr><th>ID</th><th>分类名称</th><th>菜品数</th><th>操作</th></tr></thead>
+                <tbody id="categoryRows">
+                  {% for c in categories %}
+                  <tr>
+                    <td class="muted">#{{ c.id }}</td>
+                    <td><strong>{{ c.name }}</strong></td>
+                    <td>{{ c.dish_count }}</td>
+                    <td><button class="btn btn-danger btn-xs delete-category" data-id="{{ c.id }}" data-name="{{ c.name }}" data-count="{{ c.dish_count }}">删除</button></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="editModal" class="modal" hidden>
+  <div class="modal-mask" data-close="editModal"></div>
+  <div class="modal-card modal-wide">
+    <div class="card-head"><h3>编辑菜品</h3><button class="icon-btn" data-close="editModal">×</button></div>
+    <div class="card-body">
+      <form id="editForm" class="form-grid">
+        <input type="hidden" id="editId">
+        <div class="form-item"><label class="field-label">菜品名称</label><input class="field-input" id="editName" required></div>
+        <div class="form-item"><label class="field-label">所属分类</label><select class="field-input" id="editCat">{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+        <div class="form-item"><label class="field-label">荤素类型</label><select class="field-input" id="editType">{% for t in ['荤菜','素菜','主食','汤品','饮品','小菜','其他'] %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
+        <div class="form-item"><label class="field-label">口味</label><input class="field-input" id="editTaste"></div>
+        <div class="form-item"><label class="field-label">单价</label><input class="field-input" id="editPrice" type="number" step="0.01" min="0" required></div>
+        <div class="form-item"><label class="field-label">库存</label><input class="field-input" id="editStock" type="number" step="0.1" min="0" required></div>
+        <div class="form-item"><label class="field-label">计价方式</label><select class="field-input" id="editMode"><option value="piece">单件计价</option><option value="weight">称重计价</option></select></div>
+        <div class="form-item"><label class="field-label">计价单位</label><input class="field-input" id="editUnit"></div>
+        <div class="form-item"><label class="field-label">默认数量</label><input class="field-input" id="editDefaultQty" type="number" step="0.1" min="0.1"></div>
+        <div class="form-item"><label class="field-label">营养标签</label><input class="field-input" id="editTags"></div>
+        <div class="form-item full"><label class="field-label">菜品简介</label><input class="field-input" id="editDesc"></div>
+        <div class="form-item full"><button class="btn btn-primary btn-block" type="submit">保存修改</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div id="nutritionModal" class="modal" hidden>
+  <div class="modal-mask" data-close="nutritionModal"></div>
+  <div class="modal-card modal-wide">
+    <div class="card-head"><h3 id="nutritionTitle">编辑营养数据</h3><button class="icon-btn" data-close="nutritionModal">×</button></div>
+    <div class="card-body">
+      <form id="nutritionForm" class="nutrition-grid">
+        <input type="hidden" id="nutEditId">
+        <div><label class="field-label">热量 kcal</label><input class="field-input" id="nutEditCalories" type="number" step="0.1" min="0"></div>
+        <div><label class="field-label">蛋白质 g</label><input class="field-input" id="nutEditProtein" type="number" step="0.1" min="0"></div>
+        <div><label class="field-label">脂肪 g</label><input class="field-input" id="nutEditFat" type="number" step="0.1" min="0"></div>
+        <div><label class="field-label">碳水 g</label><input class="field-input" id="nutEditCarbs" type="number" step="0.1" min="0"></div>
+        <div><label class="field-label">纤维 g</label><input class="field-input" id="nutEditFiber" type="number" step="0.1" min="0"></div>
+        <div><label class="field-label">钠 mg</label><input class="field-input" id="nutEditSodium" type="number" step="0.1" min="0"></div>
+        <div><label class="field-label">维生素</label><input class="field-input" id="nutEditVitamin" type="number" step="0.1" min="0"></div>
+        <div><label class="field-label">矿物质</label><input class="field-input" id="nutEditMineral" type="number" step="0.1" min="0"></div>
+        <div class="full"><button class="btn btn-primary btn-block" type="submit">保存并重算营养分</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin.js') }}"></script>{% endblock %}
